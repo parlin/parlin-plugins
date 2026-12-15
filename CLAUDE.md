@@ -11,7 +11,7 @@ plans in `context/` (gitignored).
     .claude-plugin/marketplace.json     # marketplace manifest - lists all plugins
     <plugin>/.claude-plugin/plugin.json # per-plugin manifest
     <plugin>/skills/<skill>/SKILL.md    # the actual behavior
-    backlog-tool/src/backlog_tool/      # only plugin with real code (Python)
+    backlog-tool/src/backlog_tool/      # the largest plugin, with real code (Python)
         model.py                        #   parsing + writing, no Textual import
         cli.py                          #   non-interactive commands + entry point
         tui.py                          #   the Textual app
@@ -19,7 +19,8 @@ plans in `context/` (gitignored).
 
 Plugins: `backlog-tool` (Textual TUI + skill), `apple-dev` (build-to-phone,
 testflight), `deployed-artifacts` (list live deploys), `crm-tool` (markdown CRM -
-skill + templates, no code), `render-doc` (Markdown to A4 PDF via headless Chrome).
+skill + templates, no code), `render-doc` (Markdown to A4 PDF via headless Chrome),
+`prompt-logger` (hooks + skill that log typed prompts to Markdown).
 
 A skill's frontmatter `description` is what makes Claude trigger it - write it as
 "use when the user…" phrasing, not as a summary.
@@ -68,8 +69,12 @@ project, so they can stay in the terminal instead of switching to another app.
   `context/backlog/`, but many projects have one at `context/backlog.md`. With no `--dir`,
   `default_backlog_dir()` picks `context/backlog/` if it holds a `backlog.md`, else `context/`;
   never drop that fallback. `backlog relocate` moves an old one over on request.
-- **backlog-tool has tests; the other plugins do not.** Run them before shipping a change to
-  it: `cd backlog-tool && python3 -m unittest discover -s tests -t .` (stdlib unittest, no
+- **prompt-logger must stay off by default.** Its hooks run in every project once the plugin is
+  installed, so they may only write where the marker comment in the log file says logging is on.
+  It must also never log a prompt whose names could not be checked. Its version lives in two
+  places, like render-doc's. Tests: `cd prompt-logger && python3 -m unittest discover -s tests`.
+- **backlog-tool and prompt-logger have tests; the other plugins do not.** Before shipping a
+  change to backlog-tool: `cd backlog-tool && python3 -m unittest discover -s tests -t .` (stdlib unittest, no
   dependencies; the TUI cases skip themselves when Textual is missing). No linter, no CI -
   everything else is still verified by running it and looking.
 - **`backlog list` must never import Textual.** That is the point of the model/cli/tui split,

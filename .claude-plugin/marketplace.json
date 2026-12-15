@@ -55,6 +55,16 @@
       },
       "source": "./render-doc",
       "category": "productivity"
+    },
+    {
+      "name": "prompt-logger",
+      "description": "Keep a Markdown log of the prompts you type to Claude Code in a project, with timestamps and with names and contact details redacted - off until you turn it on in that project",
+      "version": "1.0.0",
+      "author": {
+        "name": "Par Lindhe"
+      },
+      "source": "./prompt-logger",
+      "category": "productivity"
     }
   ]
 }
