@@ -19,12 +19,15 @@ from .model import (
     NO_THEME,
     STATUSES,
     TIMINGS,
+    LEGACY_DIR,
     Feature,
+    default_backlog_dir,
     do_init,
     get_version,
     load_features,
     migrate,
     next_fid,
+    relocate,
     save_backlog_index,
     save_feature_file,
     slugify,
@@ -46,7 +49,7 @@ def _die(msg: str, code: int = 1):
 
 
 def _context_dir(arg: str | None) -> Path:
-    d = Path(arg) if arg else Path("context")
+    d = Path(arg) if arg else default_backlog_dir()
     if not d.is_dir():
         _die(f"directory not found: {d}\nHint: run 'backlog --init {d}' to create it")
     return d
@@ -305,13 +308,29 @@ def _header_values(path: Path) -> tuple[str, str, str] | None:
     return status, timing, theme
 
 
+def cmd_relocate(args) -> int:
+    # Not default_backlog_dir(): with no --dir the source is always the legacy
+    # context/, or a backlog already in context/backlog/ would move a level deeper.
+    src = _context_dir(args.dir or str(LEGACY_DIR))
+    dest = src / "backlog"
+    try:
+        moves = relocate(src, dest, dry_run=args.dry_run)
+    except ValueError as e:
+        _die(str(e))
+    for m in moves:
+        print(m)
+    verb = "would move" if args.dry_run else "moved"
+    print(f"{verb} {len(moves)} file(s) into {dest}/")
+    return 0
+
+
 # ── entry point ────────────────────────────────────────────────────────
 
 HELP = """Backlog Tool — markdown feature backlogs in the terminal
 
 Human (interactive):
-  backlog [context-dir]              Run the TUI (default: ./context)
-  backlog --init [dir]               Scaffold a new backlog in dir
+  backlog [backlog-dir]              Run the TUI (default: see below)
+  backlog --init [dir]               Scaffold a new backlog (default: context/backlog)
 
 Agent / script (non-interactive, compact output):
   backlog list [-t now,next] [-s ready] [--theme NAME] [--all] [--json]
@@ -322,8 +341,10 @@ Agent / script (non-interactive, compact output):
   backlog themes [--json]            Themes in use, with counts
   backlog check                      Report table vs feature-file drift
   backlog migrate [--dry-run]        Move a pre-1.9.0 backlog to Timing + Theme
+  backlog relocate [--dry-run]       Move a context/ backlog into context/backlog/
 
-  Every command takes --dir to point at a backlog other than ./context.
+  Default directory: context/backlog/, or context/ for a backlog made before
+  1.11.0 (whichever holds a backlog.md). Every command takes --dir to override.
   list hides shipped and parked unless --all or an explicit --status.
   --theme none lists the features that have no theme.
   -c/--category still works everywhere -t/--timing does.
@@ -336,7 +357,7 @@ Statuses: %s
 Themes:   free-form, created as you use them (see `backlog themes`)
 """ % (", ".join(TIMINGS), ", ".join(STATUSES))
 
-SUBCOMMANDS = {"list", "show", "set", "add", "next-id", "check", "themes", "migrate"}
+SUBCOMMANDS = {"list", "show", "set", "add", "next-id", "check", "themes", "migrate", "relocate"}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -344,7 +365,7 @@ def _parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd")
 
     def common(p):
-        p.add_argument("--dir", "-d", help="backlog directory (default: ./context)")
+        p.add_argument("--dir", "-d", help="backlog directory (default: context/backlog, else context)")
         return p
 
     p = common(sub.add_parser("list", add_help=False))
@@ -393,6 +414,10 @@ def _parser() -> argparse.ArgumentParser:
     p = common(sub.add_parser("migrate", add_help=False))
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(func=cmd_migrate)
+
+    p = common(sub.add_parser("relocate", add_help=False))
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_relocate)
     return ap
 
 
@@ -405,7 +430,7 @@ def main():
 
     if "--init" in argv:
         rest = [a for a in argv if a != "--init"]
-        do_init(Path(rest[0]) if rest else Path("context"))
+        do_init(Path(rest[0]) if rest else default_backlog_dir())
         return
 
     if argv and argv[0] in SUBCOMMANDS:

@@ -546,6 +546,45 @@ Describe what this feature does and why it matters.
 """
 
 
+# ── Where a backlog lives ─────────────────────────────────────────────
+#
+# Since 1.11.0 a new backlog goes in context/backlog/, so its FXX files do not
+# bury everything else a project keeps in context/ (plans, scripts, notes).
+# Backlogs made earlier sit directly in context/ and must keep working untouched:
+# with no --dir, the first of these that holds a backlog.md wins.
+
+DEFAULT_DIR = Path("context") / "backlog"
+LEGACY_DIR = Path("context")
+
+
+def default_backlog_dir() -> Path:
+    """The backlog directory to use when none was given, relative to the cwd:
+    the first of DEFAULT_DIR and LEGACY_DIR holding a backlog.md, else DEFAULT_DIR."""
+    for d in (DEFAULT_DIR, LEGACY_DIR):
+        if (d / "backlog.md").is_file():
+            return d
+    return DEFAULT_DIR
+
+
+def relocate(src: Path, dest: Path, dry_run: bool = False) -> list[str]:
+    """Move a backlog (backlog.md and every FXX file, plans and research included)
+    from src into dest. Anything else in src stays where it is. Returns the moves
+    as 'old -> new' lines. Refuses rather than overwrite a file already in dest."""
+    if not (src / "backlog.md").is_file():
+        raise ValueError(f"no backlog.md in {src}")
+    files = [src / "backlog.md"] + sorted(
+        f for f in src.iterdir() if f.is_file() and FEATURE_PAT.match(f.name))
+    clashes = [f.name for f in files if (dest / f.name).exists()]
+    if clashes:
+        raise ValueError(f"already in {dest}: {', '.join(clashes)}")
+    moves = [f"{f} -> {dest / f.name}" for f in files]
+    if not dry_run:
+        dest.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            f.rename(dest / f.name)
+    return moves
+
+
 def do_init(context_dir: Path):
     """Scaffold a new backlog in the given directory."""
     if context_dir.exists() and any(context_dir.iterdir()):

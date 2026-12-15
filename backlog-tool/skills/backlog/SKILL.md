@@ -9,10 +9,10 @@ allowed-tools: Read, Grep, Edit, Write, Bash, Glob
 
 # Backlog Tool
 
-A feature backlog stored as markdown in a project's `context/` directory:
+A feature backlog stored as markdown in a project's `context/backlog/` directory:
 
-- **`context/backlog.md`** owns **ordering, theme, timing and status** (one table row per feature).
-- **`context/FXX-slug.md`** owns the **name and description**. Optional siblings:
+- **`context/backlog/backlog.md`** owns **ordering, theme, timing and status** (one table row per feature).
+- **`context/backlog/FXX-slug.md`** owns the **name and description**. Optional siblings:
   `FXX-slug-plan.md`, `FXX-slug-research.md`.
 
 Both files carry theme, timing and status, so **every change writes both**. Use `backlog set`,
@@ -21,6 +21,12 @@ which does that in one step - hand-editing two files is where they drift apart.
 **Timing was called Category before 1.9.0.** Files now write `**Timing:**` and the table has a
 `Timing` column; the old spelling is still read and `-c/--category` still works. `backlog migrate`
 converts an old backlog in place.
+
+**Backlogs made before 1.11.0 live directly in `context/`** (`context/backlog.md`, `context/FXX-*.md`).
+They still work: with no `-d`, the commands use `context/backlog/` if it holds a `backlog.md`,
+else `context/`. So check which one exists before reading or grepping files by path. Offer
+`backlog relocate` (`--dry-run` first) if the user wants the new layout; it moves `backlog.md`
+and the FXX files and leaves the rest of `context/` alone. Do not relocate unasked.
 
 ## Use the commands, not full-file reads
 
@@ -44,9 +50,10 @@ backlog next-id                   # lowest free FXX
 backlog themes                    # themes in use, with counts
 backlog check                     # report drift between table and feature files
 backlog migrate                   # move a pre-1.9.0 backlog to Timing + Theme
+backlog relocate                  # move a context/ backlog into context/backlog/
 ```
 
-Every command takes `-d <dir>` for a backlog outside `./context`. Run from the project root.
+Every command takes `-d <dir>` for a backlog elsewhere. Run from the project root.
 
 If `backlog` is missing or a different version than the plugin:
 
@@ -55,7 +62,7 @@ bash "${CLAUDE_PLUGIN_DIR}/scripts/ensure-installed.sh"
 ```
 
 Only if the command is genuinely unavailable, fall back to `grep` on the rows you need
-(`grep -n '^| F68' context/backlog.md`) - still not a full read.
+(`grep -n '^| F68' context/backlog/backlog.md`, or `context/backlog.md` for an old one) - still not a full read.
 
 ## Keep feature files lean
 
@@ -96,5 +103,6 @@ The `**Theme:**` line is omitted entirely when the feature has no theme.
   never rename files to reorder.
 - **Launch the TUI** (interactive, for the user - not for an agent): `backlog`, after
   running `ensure-installed.sh` above. A standalone-script project may use
-  `python3 backlog-tool.py context` instead.
+  `python3 backlog-tool.py context` instead (its own older layout).
 - **Scaffold a new backlog:** `backlog --init` at the project root, one backlog per project.
+  It creates `context/backlog/`; if an old `context/backlog.md` exists it leaves it as is.

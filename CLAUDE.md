@@ -64,6 +64,10 @@ project, so they can stay in the terminal instead of switching to another app.
   table still parses, `-c/--category` is still accepted, and `backlog migrate` converts in place.
   `parse_table_row` reads the row **from the right** (File, Status, Timing) because those fields
   have closed vocabularies - a pipe in a feature name cannot shift them. Test both layouts.
+- **Old backlog locations must keep loading too.** Since 1.11.0 a new backlog goes in
+  `context/backlog/`, but many projects have one at `context/backlog.md`. With no `--dir`,
+  `default_backlog_dir()` picks `context/backlog/` if it holds a `backlog.md`, else `context/`;
+  never drop that fallback. `backlog relocate` moves an old one over on request.
 - **backlog-tool has tests; the other plugins do not.** Run them before shipping a change to
   it: `cd backlog-tool && python3 -m unittest discover -s tests -t .` (stdlib unittest, no
   dependencies; the TUI cases skip themselves when Textual is missing). No linter, no CI -
@@ -79,8 +83,8 @@ Editing the TUI source has no effect until reinstalled - `backlog` runs from pip
 not from this repo:
 
     pipx install --force ./backlog-tool
-    backlog --init     # scaffold a context/ backlog in the cwd
-    backlog            # run TUI against ./context
+    backlog --init     # scaffold a context/backlog/ backlog in the cwd
+    backlog            # run TUI against ./context/backlog (or a legacy ./context)
 
 ## Publishing
 

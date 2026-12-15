@@ -154,8 +154,8 @@ def _tmux_out(*args: str) -> str | None:
         return None
 
 # Per-tab brief templates. Substitution keys: {fid}, {name}, {ctx}, {spec_filename},
-# {plan_filename}, {research_filename}. {ctx} is the basename of the context dir
-# (e.g. "context") so the brief uses a project-root-relative path.
+# {plan_filename}, {research_filename}. {ctx} is the backlog dir relative to the
+# cwd (e.g. "context/backlog") so the brief uses a project-root-relative path.
 CLAUDE_PROMPTS = {
     "description": (
         'We\'re refining feature {fid} — "{name}". Spec: {ctx}/{spec_filename}. '
@@ -1740,11 +1740,21 @@ class BacklogApp(App):
 
     # ── Claude pane launcher ──────────────────────────────────────────
 
+    def _ctx_for_prompt(self) -> str:
+        """The backlog dir as a brief should name it: relative to the project
+        root (the cwd) when it sits inside it, e.g. 'context/backlog', so a
+        nested dir does not collapse to its bare name. Absolute otherwise."""
+        d = self.context_dir.resolve()
+        try:
+            return str(d.relative_to(Path.cwd().resolve()))
+        except ValueError:
+            return str(d)
+
     def _format_prompt(self, key: str, feature: Feature, ctx: str | None = None) -> str:
         return CLAUDE_PROMPTS[key].format(
             fid=feature.fid,
             name=feature.name,
-            ctx=ctx or self.context_dir.name,
+            ctx=ctx or self._ctx_for_prompt(),
             spec_filename=feature.filename,
             plan_filename=feature.plan_file or feature.plan_filename_for(),
             research_filename=feature.research_file or feature.research_filename_for(),

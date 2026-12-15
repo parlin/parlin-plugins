@@ -25,12 +25,12 @@ cd ~/code/my-project
 backlog --init
 ```
 
-That creates a `context/` directory containing a `backlog.md` template and one sample feature (`F01-example-feature.md`), then tells you what it wrote.
+That creates a `context/backlog/` directory containing a `backlog.md` template and one sample feature (`F01-example-feature.md`), then tells you what it wrote.
 
 **3. Open the TUI:**
 
 ```bash
-backlog                  # uses ./context by default
+backlog                  # uses ./context/backlog by default
 backlog my-features      # or point it at a custom directory
 backlog --help           # all commands
 ```
@@ -54,28 +54,37 @@ backlog next-id                   # lowest free FXX
 backlog themes                    # themes in use, with counts
 backlog check                     # report drift between the table and the feature files
 backlog migrate                   # bring a pre-1.9.0 backlog to Timing + Theme
+backlog relocate                  # move a context/ backlog into context/backlog/
 ```
 
 These print one padded line per feature and never open a UI, which is what makes them
 cheap for an AI agent to call: answering "what is F12's status" costs a few tokens instead
 of a read of the whole table. `backlog set` is the one to reach for when changing state - it
 writes both files, so the table and the feature header cannot drift apart. Add `-d <dir>` to
-point any command at a backlog other than `./context`.
+point any command at a backlog other than the default.
 
 ### Where your tasks and plans are stored
 
-Everything lives in one plain-markdown directory — `context/` by default, in the project root:
+Everything lives in one plain-markdown directory - `context/backlog/` by default, in the project root:
 
 ```
 my-project/
 └── context/
-    ├── backlog.md                     # Source of truth: ordering, status, timing, theme
-    ├── F01-my-feature.md              # The task itself: description / spec
-    ├── F01-my-feature-plan.md         # Optional: implementation plan   (press p)
-    ├── F01-my-feature-research.md     # Optional: research notes        (press x)
-    ├── F02-another-feature.md
-    └── ...
+    ├── ...                            # Your other notes, plans, scripts
+    └── backlog/
+        ├── backlog.md                 # Source of truth: ordering, status, timing, theme
+        ├── F01-my-feature.md          # The task itself: description / spec
+        ├── F01-my-feature-plan.md     # Optional: implementation plan   (press p)
+        ├── F01-my-feature-research.md # Optional: research notes        (press x)
+        ├── F02-another-feature.md
+        └── ...
 ```
+
+**Backlogs made before 1.11.0** sit directly in `context/` (`context/backlog.md`). They keep
+working unchanged: with no directory given, the tool uses `context/backlog/` if it holds a
+`backlog.md`, else `context/` if that does. To move an old one into the new layout, run
+`backlog relocate` (try `--dry-run` first). It moves `backlog.md` and every `FXX-*.md` file
+(plans and research included) and leaves everything else in `context/` where it is.
 
 How it fits together:
 

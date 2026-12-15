@@ -10,6 +10,7 @@ Run from backlog-tool/:   python3 -m unittest discover -s tests -t .
 
 import io
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -537,6 +538,88 @@ class Migration(BacklogTestCase):
         run("migrate", "-d", str(self.ctx))
         self.assertEqual(self.table_rows()["F01"], ("now", "ready"))
         self.assertEqual(self.table_rows()["F02"], ("later", "idea"))
+
+
+class DefaultLocation(unittest.TestCase):
+    """Since 1.11.0 a new backlog goes in context/backlog/; one made earlier sits
+    directly in context/ and must keep working. These run with no --dir, so they
+    chdir into a temp project root."""
+
+    def setUp(self):
+        self._tmp = TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self._cwd = Path.cwd()
+        os.chdir(self.root)
+
+    def tearDown(self):
+        os.chdir(self._cwd)
+        self._tmp.cleanup()
+
+    def legacy_backlog(self):
+        code, _, err = run("--init", "context")
+        self.assertEqual(code, 0, err)
+        (self.root / "context" / "F01-example-feature-plan.md").write_text("# plan\n", encoding="utf-8")
+        (self.root / "context" / "notes.md").write_text("not a feature\n", encoding="utf-8")
+
+    def test_init_without_dir_goes_in_context_backlog(self):
+        code, _, err = run("--init")
+        self.assertEqual(code, 0, err)
+        self.assertTrue((self.root / "context" / "backlog" / "backlog.md").is_file())
+        self.assertFalse((self.root / "context" / "backlog.md").exists())
+
+    def test_legacy_backlog_still_found(self):
+        self.legacy_backlog()
+        code, out, err = run("list")
+        self.assertEqual(code, 0, err)
+        self.assertIn("F01", out)
+
+    def test_init_without_dir_leaves_legacy_backlog_alone(self):
+        self.legacy_backlog()
+        code, _, err = run("--init")
+        self.assertEqual(code, 0, err)
+        self.assertFalse((self.root / "context" / "backlog").exists())
+
+    def test_new_location_wins_when_both_exist(self):
+        self.legacy_backlog()
+        code, _, err = run("--init", "context/backlog")
+        self.assertEqual(code, 0, err)
+        code, out, err = run("add", "Only in the new one")
+        self.assertEqual(code, 0, err)
+        self.assertTrue(any((self.root / "context" / "backlog").glob("F02-*.md")))
+        self.assertFalse(any((self.root / "context").glob("F02-*.md")))
+
+    def test_relocate_dry_run_moves_nothing(self):
+        self.legacy_backlog()
+        code, out, err = run("relocate", "--dry-run")
+        self.assertEqual(code, 0, err)
+        self.assertIn("would move 3", out)
+        self.assertTrue((self.root / "context" / "backlog.md").is_file())
+        self.assertFalse((self.root / "context" / "backlog").exists())
+
+    def test_relocate_moves_backlog_and_features_only(self):
+        self.legacy_backlog()
+        code, _, err = run("relocate")
+        self.assertEqual(code, 0, err)
+        new = self.root / "context" / "backlog"
+        for name in ("backlog.md", "F01-example-feature.md", "F01-example-feature-plan.md"):
+            self.assertTrue((new / name).is_file(), name)
+            self.assertFalse((self.root / "context" / name).exists(), name)
+        self.assertTrue((self.root / "context" / "notes.md").is_file())
+        self.assertFalse((new / "notes.md").exists())
+        code, out, err = run("list")
+        self.assertEqual(code, 0, err)
+        self.assertIn("F01", out)
+
+    def test_relocate_refuses_on_clash(self):
+        self.legacy_backlog()
+        new = self.root / "context" / "backlog"
+        new.mkdir()
+        (new / "F01-example-feature.md").write_text("# other\n", encoding="utf-8")
+        code, _, err = run("relocate")
+        self.assertEqual(code, 1)
+        self.assertIn("F01-example-feature.md", err)
+        self.assertTrue((self.root / "context" / "backlog.md").is_file())
+        self.assertEqual((new / "F01-example-feature.md").read_text(encoding="utf-8"), "# other\n")
 
 
 class MissingDirectory(unittest.TestCase):
