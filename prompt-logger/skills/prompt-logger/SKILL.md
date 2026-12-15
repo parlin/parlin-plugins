@@ -44,6 +44,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prompt_logger.py" status
   fine, and they are not added back.
 - When a prompt is missing from the log, the name check probably failed (offline, or a usage
   limit). It is tried again after the next reply.
+- All sessions in the project share one log. Under each heading is a comment,
+  `<!-- prompt session=ID time=UTC -->`. Use it when the user wants only some sessions, for
+  example to make a copy to share; this session is `${CLAUDE_SESSION_ID}`. Never remove the
+  comments from the log itself.
 - Keep the `<!-- prompt-logger: … -->` comment in the file. It is the on/off switch.
 - For another path, set `PROMPT_LOGGER_FILE` (relative to the project root) under `env` in the
   project's `.claude/settings.json` before turning logging on.

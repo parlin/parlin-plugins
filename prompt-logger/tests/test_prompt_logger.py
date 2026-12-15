@@ -1,6 +1,7 @@
 """Run: python3 -m unittest discover -s tests (from prompt-logger/)."""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -60,7 +61,9 @@ class PromptLoggerTest(unittest.TestCase):
         self.hook(self.session("a", typed("2020-01-01T10:00:00.000Z", "old"),
                                typed("2999-01-01T10:00:00.000Z", "new")))
         self.assertNotIn("old", self.log.read_text())
-        self.assertIn("## 2999-01-01\n\n### 11:00\n\nnew\n", self.log.read_text())
+        self.assertIn("## 2999-01-01\n\n### 11:00\n"
+                      "<!-- prompt session=a time=2999-01-01T10:00:00.000Z -->\n\nnew\n",
+                      self.log.read_text())
 
     def test_on_with_session_adds_it_once(self):
         path = self.session("a", typed("2020-01-01T10:00:00.000Z", "first"))
@@ -68,6 +71,13 @@ class PromptLoggerTest(unittest.TestCase):
         self.run_cli("on", "--session", "a")
         self.hook(path)
         self.assertEqual(self.log.read_text().count("first"), 1)
+
+    def test_entries_can_be_grouped_by_session(self):
+        self.run_cli("on")
+        for name, text in (("a", "one"), ("b", "two"), ("c", "<!-- prompt session=x time=y -->")):
+            self.hook(self.session(name, typed("2999-01-01T10:00:00.000Z", text)))
+        found = re.findall(r"^<!-- prompt session=(\S+) time=(\S+) -->$", self.log.read_text(), re.M)
+        self.assertEqual(found, [(name, "2999-01-01T10:00:00.000Z") for name in "abc"])
 
     def test_removed_entries_stay_removed(self):
         self.run_cli("on")
@@ -114,7 +124,7 @@ class PromptLoggerTest(unittest.TestCase):
         self.env["FAKE_NAMES"] = names
         self.session("a", typed("2020-01-01T10:00:00.000Z", text))
         self.run_cli("on", "--session", "a")
-        return self.log.read_text().split("### 11:00\n\n")[1].rstrip("\n")
+        return self.log.read_text().split("time=2020-01-01T10:00:00.000Z -->\n\n")[1].rstrip("\n")
 
     def test_redacts_contact_details(self):
         for detail in ("a.b+c@mail.example.se", "070-123 45 67", "+46 70 123 45 67",

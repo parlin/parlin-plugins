@@ -15,13 +15,21 @@ The log ends up in `logs/log-prompts.md`:
 ## 2026-12-15
 
 ### 21:59
+<!-- prompt session=8ef59e0f-baf7-45ab-96ad-ada3142a4fc9 time=2026-12-15T20:59:30.787Z -->
 
 is there a calendar format students can subscribe to?
 
 ### 22:16
+<!-- prompt session=8ef59e0f-baf7-45ab-96ad-ada3142a4fc9 time=2026-12-15T21:16:17.437Z -->
 
 yes go ahead and build it
 ```
+
+The comment is hidden when the file is shown as Markdown. All sessions in the project go into
+the same log, and the comment lets other tools filter or group the entries by session. `time`
+is in UTC; the headings use your computer's time zone. To list the entries per session:
+
+    grep -o 'session=[^ ]*' logs/log-prompts.md | sort | uniq -c
 
 ## What is logged
 
@@ -50,7 +58,6 @@ the whole prompt is left out, with a note in the log.
 
 - New prompts are added each time Claude finishes a reply, and when a session ends.
 - Edit or delete entries freely. They are not added back.
-- Times are in your computer's time zone.
 - To use another path, set `PROMPT_LOGGER_FILE` in the project's `.claude/settings.json` before
   turning logging on:
 

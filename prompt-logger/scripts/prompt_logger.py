@@ -16,6 +16,12 @@ email addresses, phone numbers and Swedish personal identity numbers. Claude Hai
 them, so the rest of the wording is never touched. A prompt that could not be checked is not
 logged; it is tried again after the next reply.
 
+Every entry has a hidden comment with its session id and exact time in UTC, so that other tools
+can filter and group the log:
+
+    ### 21:59
+    <!-- prompt session=8ef59e0f-... time=2026-12-15T20:59:30.787Z -->
+
 Prompts are read from the session transcript, which also holds those sent while Claude was
 working. Each session is read from where the last run stopped, so entries that are edited or
 removed by hand stay that way. Standard library only; works on Python 3.9 and later.
@@ -192,13 +198,14 @@ def new_entries(transcript, after):
     return entries, last, None
 
 
-def append(log, entries):
+def append(log, entries, session):
     for stamp, text in entries:
         when = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone()
         days = re.findall(r"^## (\d{4}-\d\d-\d\d)$", log, re.M)
         if not days or days[-1] != f"{when:%Y-%m-%d}":
             log = log.rstrip("\n") + f"\n\n## {when:%Y-%m-%d}\n"
-        log = log.rstrip("\n") + f"\n\n### {when:%H:%M}\n\n{tidy(text)}\n"
+        log = log.rstrip("\n") + (f"\n\n### {when:%H:%M}\n"
+                                   f"<!-- prompt session={session} time={stamp} -->\n\n{tidy(text)}\n")
     return log
 
 
@@ -216,7 +223,7 @@ def run_hook():
         entries, last, _ = new_entries(transcript, after)
         if entries:
             # Read again here: the file may have been edited while the names were looked up.
-            write_log(path, append(read_log(path), entries))
+            write_log(path, append(read_log(path), entries, transcript.stem))
         if last != after:
             state[transcript.stem] = last
 
@@ -243,7 +250,7 @@ def turn_on(session):
         error = None
         if transcript:
             entries, last, error = new_entries(transcript, state.get(session, ""))
-            log = append(log, entries)
+            log = append(log, entries, session)
             if last:
                 state[session] = last
         write_log(path, log)
